@@ -1,6 +1,3 @@
-//go:build pebbledb
-// +build pebbledb
-
 package db
 
 import (
@@ -12,6 +9,14 @@ import (
 )
 
 func init() {
+	dbCreatorOpt := func(name string, dir string, opt string) (DB, error) {
+		opts := &pebble.Options{}
+		opts.Parse(opt, nil)
+		opts.EnsureDefaults()
+		return NewPebbleDBWithOpts(name, dir, opts)
+	}
+	registerDBCreatorOpts(PebbleDBBackend, dbCreatorOpt)
+
 	dbCreator := func(name string, dir string) (DB, error) {
 		return NewPebbleDB(name, dir)
 	}

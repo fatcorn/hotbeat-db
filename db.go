@@ -43,8 +43,10 @@ const (
 )
 
 type dbCreator func(name string, dir string) (DB, error)
+type dbCreatorOpts func(name string, dir string, opts string) (DB, error)
 
 var backends = map[BackendType]dbCreator{}
+var backendsOpt = map[BackendType]dbCreatorOpts{}
 
 func registerDBCreator(backend BackendType, creator dbCreator) {
 	_, ok := backends[backend]
@@ -52,6 +54,14 @@ func registerDBCreator(backend BackendType, creator dbCreator) {
 		return
 	}
 	backends[backend] = creator
+}
+
+func registerDBCreatorOpts(backend BackendType, creator dbCreatorOpts) {
+	_, ok := backendsOpt[backend]
+	if ok {
+		return
+	}
+	backendsOpt[backend] = creator
 }
 
 // NewDB creates a new database of type backend with the given name.
@@ -67,6 +77,25 @@ func NewDB(name string, backend BackendType, dir string) (DB, error) {
 	}
 
 	db, err := dbCreator(name, dir)
+	if err != nil {
+		return nil, fmt.Errorf("failed to initialize database: %w", err)
+	}
+	return db, nil
+}
+
+// NewDBWithOpts creates a new database of type backend with the given name and opts.
+func NewDBWithOpts(name string, backend BackendType, dir string, opts string) (DB, error) {
+	dbCreator, ok := backendsOpt[backend]
+	if !ok {
+		keys := make([]string, 0, len(backends))
+		for k := range backends {
+			keys = append(keys, string(k))
+		}
+		return nil, fmt.Errorf("unknown db_backend %s, expected one of %v",
+			backend, strings.Join(keys, ","))
+	}
+
+	db, err := dbCreator(name, dir, opts)
 	if err != nil {
 		return nil, fmt.Errorf("failed to initialize database: %w", err)
 	}
