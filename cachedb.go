@@ -2,6 +2,7 @@ package db
 
 import (
 	"log/slog"
+	"sync"
 )
 
 const (
@@ -14,6 +15,8 @@ type CacheDB struct {
 	dbHandler DB            // leveldb,pebbledb
 	cacheCh   chan *cache   // cache data and slowly wirte to disk
 	quit      chan struct{} // quit channel
+
+	wg *sync.WaitGroup // control batch goroutine
 }
 
 func NewCacheDB(dbHandler DB, cacheSize int) (*CacheDB, error) {
@@ -26,6 +29,7 @@ func NewCacheDB(dbHandler DB, cacheSize int) (*CacheDB, error) {
 		dbHandler: dbHandler,
 		cacheCh:   make(chan *cache, cacheSize),
 		quit:      make(chan struct{}),
+		wg:        &sync.WaitGroup{},
 	}
 	go c.loop()
 
@@ -100,12 +104,15 @@ func (c *CacheDB) Close() error {
 
 	close(c.cacheCh)
 	close(c.quit)
+
+	c.wg.Wait() // Check batch goroutine done
+
 	return c.dbHandler.Close()
 }
 
 // NewBatch implements DB.
 func (c *CacheDB) NewBatch() Batch {
-	return newCacheDBBatch(c)
+	return newCacheDBBatch(c, c.wg)
 }
 
 // Print implements DB.

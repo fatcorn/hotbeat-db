@@ -17,10 +17,10 @@ func TestNewCacheLevelDB(t *testing.T) {
 	dbSrc, err := NewGoLevelDB("leveldb", dbDir)
 	require.NoError(t, err, "NewGoLevelDB failed")
 
-	c, err := NewCacheDB(dbSrc, 100)
+	dbImp, err := NewCacheDB(dbSrc, 100)
 	require.NoError(t, err, "NewCacheDB failed")
 
-	err = c.Close()
+	err = dbImp.Close()
 	require.NoError(t, err, "Close failed")
 }
 
@@ -64,6 +64,9 @@ func TestCacheLevelDBSetSync(t *testing.T) {
 		assert.Equal(t, query.value, value, fmt.Sprintf("No.%v", i))
 	}
 
+	err = dbImp.Close()
+	require.NoError(t, err, "Close db")
+
 }
 
 func TestCacheLevelDBSetAsync(t *testing.T) {
@@ -90,6 +93,8 @@ func TestCacheLevelDBSetAsync(t *testing.T) {
 		assert.Equal(t, query.value, value, fmt.Sprintf("No.%v", i))
 	}
 
+	err = dbImp.Close()
+	require.NoError(t, err, "Close db")
 }
 
 func TestCacheLevelDBNewBatch(t *testing.T) {
@@ -99,6 +104,9 @@ func TestCacheLevelDBNewBatch(t *testing.T) {
 	b := dbImp.NewBatch()
 	err = b.Close()
 	require.NoError(t, err, "NewBatch failed")
+
+	err = dbImp.Close()
+	require.NoError(t, err, "Close db")
 }
 
 func TestCacheLevelDBBatchWriteSync(t *testing.T) {
@@ -130,6 +138,9 @@ func TestCacheLevelDBBatchWriteSync(t *testing.T) {
 
 		assert.Equal(t, query.value, value, fmt.Sprintf("No.%v", i))
 	}
+
+	err = dbImp.Close()
+	require.NoError(t, err, "Close db")
 }
 
 func TestCacheLevelDBBatchWriteAsync(t *testing.T) {
@@ -164,4 +175,7 @@ func TestCacheLevelDBBatchWriteAsync(t *testing.T) {
 
 		assert.Equal(t, query.value, value, fmt.Sprintf("No.%v", i))
 	}
+
+	err = dbImp.Close()
+	require.NoError(t, err, "Close db")
 }
