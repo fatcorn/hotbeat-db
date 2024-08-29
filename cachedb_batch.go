@@ -52,6 +52,7 @@ func (b *cacheDBBatch) Write() error {
 		// check bacth working
 		if b.batch == nil {
 			slog.Error("CacheDB Batch Write", "err", errBatchClosed)
+			return
 		}
 
 		// Write sync with database batch
