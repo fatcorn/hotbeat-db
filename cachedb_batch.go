@@ -28,7 +28,7 @@ func (b *cacheDBBatch) Delete(key []byte) error {
 
 // Write implements Batch.
 func (b *cacheDBBatch) Write() error {
-	// TODO: reduce goroutine amout
+	// TODO: Reduce goroutine number. Context?
 	go func() {
 		err := b.batch.WriteSync()
 		if err != nil {

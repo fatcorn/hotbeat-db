@@ -1,6 +1,8 @@
 package db
 
-import "log/slog"
+import (
+	"log/slog"
+)
 
 const (
 	DefaultCacheSize = 1000
@@ -94,6 +96,10 @@ func (c *CacheDB) ReverseIterator(start, end []byte) (Iterator, error) {
 
 // Close implements DB.
 func (c *CacheDB) Close() error {
+	c.quit <- struct{}{}
+
+	close(c.cacheCh)
+	close(c.quit)
 	return c.dbHandler.Close()
 }
 
