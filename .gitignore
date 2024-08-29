@@ -16,3 +16,6 @@ vendor/*
 
 # Code coverage
 coverage.txt
+
+.vscode/
+*.DS_Store

@@ -1,0 +1,50 @@
+package db
+
+import "log/slog"
+
+type cacheDBBatch struct {
+	db    *CacheDB
+	batch Batch
+}
+
+var _ Batch = (*cacheDBBatch)(nil)
+
+func newCacheDBBatch(db *CacheDB) *cacheDBBatch {
+	return &cacheDBBatch{
+		db:    db,
+		batch: db.dbHandler.NewBatch(),
+	}
+}
+
+// Set implements Batch.
+func (b *cacheDBBatch) Set(key, value []byte) error {
+	return b.batch.Set(key, value)
+}
+
+// Delete implements Batch.
+func (b *cacheDBBatch) Delete(key []byte) error {
+	return b.batch.Delete(key)
+}
+
+// Write implements Batch.
+func (b *cacheDBBatch) Write() error {
+	// TODO: reduce goroutine amout
+	go func() {
+		err := b.batch.WriteSync()
+		if err != nil {
+			slog.Error("Async Batch error")
+		}
+	}()
+
+	return nil
+}
+
+// WriteSync implements Batch.
+func (b *cacheDBBatch) WriteSync() error {
+	return b.batch.WriteSync()
+}
+
+// Close implements Batch.
+func (b *cacheDBBatch) Close() error {
+	return b.batch.Close()
+}
