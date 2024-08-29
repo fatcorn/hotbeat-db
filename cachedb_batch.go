@@ -18,11 +18,18 @@ func newCacheDBBatch(db *CacheDB) *cacheDBBatch {
 
 // Set implements Batch.
 func (b *cacheDBBatch) Set(key, value []byte) error {
+	if b.batch == nil {
+		return errBatchClosed
+	}
 	return b.batch.Set(key, value)
 }
 
 // Delete implements Batch.
 func (b *cacheDBBatch) Delete(key []byte) error {
+	if b.batch == nil {
+		return errBatchClosed
+	}
+
 	return b.batch.Delete(key)
 }
 
@@ -30,9 +37,9 @@ func (b *cacheDBBatch) Delete(key []byte) error {
 func (b *cacheDBBatch) Write() error {
 	// TODO: Reduce goroutine number. Context?
 	go func() {
-		err := b.batch.WriteSync()
+		err := b.WriteSync()
 		if err != nil {
-			slog.Error("Async Batch error")
+			slog.Error("Async Batch error", "err", err)
 		}
 	}()
 
@@ -41,10 +48,28 @@ func (b *cacheDBBatch) Write() error {
 
 // WriteSync implements Batch.
 func (b *cacheDBBatch) WriteSync() error {
-	return b.batch.WriteSync()
+	if b.batch == nil {
+		return errBatchClosed
+	}
+
+	// Write sync with database batch
+	err := b.batch.WriteSync()
+	if err != nil {
+		return err
+	}
+	return b.close()
 }
 
 // Close implements Batch.
+// Writing data with goroutine, so should not close batch manually.
 func (b *cacheDBBatch) Close() error {
-	return b.batch.Close()
+	return nil
+}
+
+func (b *cacheDBBatch) close() error {
+	if b.batch != nil {
+		b.batch.Close()
+		b.batch = nil
+	}
+	return nil
 }
