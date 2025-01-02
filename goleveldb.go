@@ -2,12 +2,12 @@ package db
 
 import (
 	"fmt"
-	"path/filepath"
-
 	"github.com/syndtr/goleveldb/leveldb"
 	"github.com/syndtr/goleveldb/leveldb/errors"
 	"github.com/syndtr/goleveldb/leveldb/opt"
 	"github.com/syndtr/goleveldb/leveldb/util"
+	"path/filepath"
+	"strconv"
 )
 
 func init() {
@@ -15,6 +15,13 @@ func init() {
 		return NewGoLevelDB(name, dir)
 	}
 	registerDBCreator(GoLevelDBBackend, dbCreator)
+	dbCreatorOpt := func(name string, dir string, optStr string) (DB, error) {
+		opts := &opt.Options{}
+		ParseOps(optStr, opts)
+		return NewGoLevelDBWithOpts(name, dir, opts)
+	}
+	registerDBCreatorOpts(GoLevelDBBackend, dbCreatorOpt)
+
 }
 
 type GoLevelDB struct {
@@ -198,4 +205,34 @@ func (db *GoLevelDB) ReverseIterator(start, end []byte) (Iterator, error) {
 // Compact range
 func (db *GoLevelDB) Compact(start, end []byte) error {
 	return db.db.CompactRange(util.Range{Start: start, Limit: end})
+}
+
+func ParseOps(s string, opts *opt.Options) error {
+	return parseOptions(s, func(section, key, value string) error {
+		// WARNING: DO NOT remove entries from the switches below because doing so
+		// causes a key previously written to the OPTIONS file to be considered unknown,
+		// a backwards incompatible change. Instead, leave in support for parsing the
+		// key but simply don't parse the value.
+
+		switch {
+		case section == "Options":
+			var err error
+			switch key {
+			case "cache":
+				cache, err := strconv.ParseUint(value, 10, 64)
+				if err != nil {
+					return err
+				}
+
+				opts.BlockCacheCapacity = int(cache) / 2 * opt.MiB
+				opts.WriteBuffer = int(cache) / 4 * opt.MiB // Two of these are used internally
+				return nil
+			default:
+				return errors.New("leveldb: unknown option")
+			}
+			return err
+		}
+
+		return errors.New("leveldb: unknown section")
+	})
 }

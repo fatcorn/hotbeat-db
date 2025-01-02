@@ -2,7 +2,9 @@ package db
 
 import (
 	"bytes"
+	"github.com/cockroachdb/errors"
 	"os"
+	"strings"
 )
 
 func cp(bz []byte) (ret []byte) {
@@ -48,4 +50,56 @@ func IsKeyInDomain(key, start, end []byte) bool {
 func FileExists(filePath string) bool {
 	_, err := os.Stat(filePath)
 	return !os.IsNotExist(err)
+}
+
+func parseOptions(s string, fn func(section, key, value string) error) error {
+	var section string
+	for _, line := range strings.Split(s, "\n") {
+		line = strings.TrimSpace(line)
+		if len(line) == 0 {
+			// Skip blank lines.
+			continue
+		}
+		if line[0] == ';' || line[0] == '#' {
+			// Skip comments.
+			continue
+		}
+		n := len(line)
+		if line[0] == '[' && line[n-1] == ']' {
+			// Parse section.
+			section = line[1 : n-1]
+			continue
+		}
+
+		pos := strings.Index(line, "=")
+		if pos < 0 {
+			const maxLen = 50
+			if len(line) > maxLen {
+				line = line[:maxLen-3] + "..."
+			}
+			return errors.New("invalid key=value")
+		}
+
+		key := strings.TrimSpace(line[:pos])
+		value := strings.TrimSpace(line[pos+1:])
+
+		// RocksDB uses a similar (INI-style) syntax for the OPTIONS file, but
+		// different section names and keys. The "CFOptions ..." paths are the
+		// RocksDB versions which we map to the Pebble paths.
+		mappedSection := section
+		if section == `CFOptions "default"` {
+			mappedSection = "Options"
+			switch key {
+			case "comparator":
+				key = "comparer"
+			case "merge_operator":
+				key = "merger"
+			}
+		}
+
+		if err := fn(mappedSection, key, value); err != nil {
+			return err
+		}
+	}
+	return nil
 }
